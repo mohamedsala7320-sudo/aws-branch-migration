@@ -1,7 +1,7 @@
 output "vpc_id" {
-  value = aws_vpc.main.id
+  value = module.network.vpc_id
 }
 
 output "subnet_ids" {
-  value = { for k, s in aws_subnet.this : k => s.id }
+  value = module.network.subnet_ids
 }
