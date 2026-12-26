@@ -1,0 +1,41 @@
+#!/bin/bash
+set -eu
+TOKEN=$(curl -sX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+meta() { curl -s -H "X-aws-ec2-metadata-token: $TOKEN" "http://169.254.169.254/latest/meta-data/$1"; }
+
+mkdir -p /opt/portal
+cat > /opt/portal/app.py <<PY
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+def db_status():
+    try:
+        socket.create_connection(("${db_host}", 3306), 2).close()
+        return "reachable"
+    except OSError:
+        return "unreachable"
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = "ok" if self.path == "/health" else f"NileTech Portal | $(meta instance-id) | $(meta placement/availability-zone) | DB: {db_status()}\n"
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+ThreadingHTTPServer(("", 80), H).serve_forever()
+PY
+
+cat > /etc/systemd/system/portal.service <<UNIT
+[Unit]
+After=network-online.target
+[Service]
+ExecStart=/usr/bin/python3 /opt/portal/app.py
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now portal
