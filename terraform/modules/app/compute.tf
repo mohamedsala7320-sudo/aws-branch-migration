@@ -82,3 +82,15 @@ resource "aws_autoscaling_group" "app" {
     propagate_at_launch = true
   }
 }
+resource "aws_iam_role_policy" "deny_vpn_keys" {
+  name = "deny-vpn-keys"
+  role = aws_iam_role.app.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Deny"
+      Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+      Resource = "arn:aws:ssm:*:*:parameter/niletech/vpn/*"
+    }]
+  })
+}

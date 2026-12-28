@@ -1,0 +1,38 @@
+#!/bin/bash
+set -eu
+until dnf install -y wireguard-tools; do sleep 10; done
+
+param() {
+  aws ssm get-parameter --region ${region} --name "/niletech/vpn/$1" \
+    --with-decryption --query Parameter.Value --output text
+}
+until PRIVATE=$(param ${side}/private); do sleep 10; done
+until PEER=$(param ${peer}/public); do sleep 10; done
+
+umask 077
+mkdir -p /etc/wireguard
+cat > /etc/wireguard/wg0.conf <<CONF
+[Interface]
+Address = ${address}
+PrivateKey = $PRIVATE
+MTU = 1420
+%{ if side == "hub" ~}
+ListenPort = 51820
+%{ else ~}
+PostUp = ip route replace ${cloud_cidr} dev wg0 src ${local_ip}
+%{ endif ~}
+
+[Peer]
+PublicKey = $PEER
+AllowedIPs = ${allowed_ips}
+%{ if side == "branch" ~}
+Endpoint = ${endpoint}:51820
+PersistentKeepalive = 25
+%{ endif ~}
+CONF
+
+%{ if side == "hub" ~}
+echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/99-wireguard.conf
+sysctl --system
+%{ endif ~}
+systemctl enable --now wg-quick@wg0

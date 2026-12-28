@@ -18,3 +18,10 @@ output "db_secret_arn" {
   value     = module.app.db_secret_arn
   sensitive = true
 }
+output "hub_instance_id" {
+  value = module.vpn.hub_instance_id
+}
+
+output "branch_instance_id" {
+  value = module.vpn.branch_instance_id
+}
